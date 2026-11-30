@@ -46,3 +46,7 @@ check:
 .PHONY: weights-native
 weights-native:
 	$(PYTHON) tools/download_weights.py $(ARGS)
+
+.PHONY: prepare-vad
+prepare-vad:
+	.venv-vad/bin/python -u app/prepare_vad.py --splits $(NATIVE_SPLITS) --output output/native/vad_brouhaha --checkpoint weights/brouhaha/best.ckpt $(ARGS)

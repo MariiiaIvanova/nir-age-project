@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
 files = ["README.md", "Makefile", "Dockerfile", "compose.yaml", "env.example",
-         ".gitignore", ".dockerignore", "requirements.txt", "requirements-download.txt"]
+         ".gitignore", ".dockerignore", "requirements.txt", "requirements-download.txt", "requirements-vad.txt", "requirements-ecapa.txt"]
 for pattern in ("benchmark/*.tsv.gz", "app/**/*.py", "tools/*.py", "tools/*.sh", "tests/*.py"):
     files.extend(str(p.relative_to(root)) for p in sorted(root.glob(pattern)))
 if len(list((root / "benchmark").glob("*.tsv.gz"))) != 6:

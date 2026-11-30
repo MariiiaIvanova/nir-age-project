@@ -10,3 +10,7 @@ dist/
 logs/
 *.partial
 *.resume
+
+.venv-vad/
+
+.venv-ecapa/

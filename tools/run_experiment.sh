@@ -13,7 +13,7 @@ shift 3
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 export PYTORCH_KERNEL_CACHE_PATH="${PYTORCH_KERNEL_CACHE_PATH:-/tmp/nir-torch-kernels}"
 mkdir -p "$PYTORCH_KERNEL_CACHE_PATH" logs
-log_file="logs/train-${extractor_name}-$(date +%Y%m%d-%H%M%S).log"
+log_file="${NIR_LOG_FILE:-logs/$(basename -- "$run_path")-$(date +%Y%m%d-%H%M%S).log}"
 python_bin="${NIR_PYTHON:-../nir_venv/bin/python}"
 set +e
 "$python_bin" -u app/train.py --extractor "$extractor_name" --weights "$weights_path" \
