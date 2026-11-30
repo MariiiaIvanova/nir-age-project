@@ -5,12 +5,12 @@
 ## Параметры и результаты экспериментов
 
 Все сравниваемые запуски: AdamW, loss `1−CCC`, weight decay `1e−4`, batch 32,
-30 эпох, seed 42, моно 16 кГц, окна 4 с. Whisper и WavLM — одна GPU;
-wav2vec2 — две GPU для экстрактора, общий batch остаётся 32. Разбиение —
+30 эпох, seed 42, моно 16 кГц, окна 4 с. Whisper, WavLM и ECAPA — одна GPU;
+wav2vec2 и HuBERT — две GPU для экстрактора, общий batch остаётся 32. Разбиение —
 `output/native/validation_seed42`; выбор checkpoint — минимальный validation macro MAE.
 Признаки последнего слоя: Whisper tiny — 384, WavLM Base, wav2vec2 Base и HuBERT Base — 768; схема регрессии общая.
 
-| Параметр | Whisper tiny без VAD / с VAD | WavLM Base без VAD (старый) | WavLM Base / wav2vec2 Base / HuBERT Base с VAD |
+| Параметр | Whisper tiny без VAD / с VAD | WavLM Base без VAD (старый) | WavLM Base / wav2vec2 Base / HuBERT Base / ECAPA-TDNN с VAD |
 |---|---|---|---|
 | LR регрессии `--lr` | 1e−4 | 1e−4 | 1e−4 |
 | LR экстрактора `--encoder-lr` | Общий 1e−4 | Общий 1e−4 | 1e−5 |
@@ -18,6 +18,19 @@ wav2vec2 — две GPU для экстрактора, общий batch оста
 | Норма градиента `--grad-clip` | Без ограничения | Без ограничения | 1,0 |
 | Scheduler | Cosine по эпохам | Cosine по эпохам | Линейный warmup, затем cosine по шагам |
 | Дообучение экстрактора | Все слои | Все слои | Все слои |
+
+У ECAPA `--workers 0`, у остальных завершённых запусков с VAD — 4.
+Число GPU и workers отличается; общий batch остаётся 32.
+
+**Ограничение сравнения:** Whisper с VAD обучен с другим режимом оптимизации:
+единый LR 1e−4, без warmup и clipping, cosine по эпохам. Остальные четыре
+экстрактора с VAD используют LR регрессии 1e−4 / экстрактора 1e−5, warmup 1,
+clipping 1 и cosine по шагам. Поэтому текущая таблица сравнивает экстракторы
+вместе с их настройками обучения, а не изолированный эффект замены экстрактора.
+Для сравнения при едином режиме оптимизации предлагается отдельный повторный
+запуск Whisper с настройками остальных моделей, сохранив прежний результат.
+Такой повтор пока не выполнен. Данные, VAD, окна, loss и критерий выбора весов
+для всех запусков с VAD общие.
 
 Без новых флагов поведение оптимизатора и scheduler сохраняется. При отдельном LR
 `--lr` относится ко всей сети после экстрактора, `--encoder-lr` — ко всему экстрактору.
@@ -32,7 +45,7 @@ LR в начале эпохи и для следующего шага. В мас
 экстрактор; без отдельного LR — один элемент. Validation содержит `prediction_std`
 по записям каждого корпуса. Это помогает заметить вырождение в постоянный прогноз.
 
-### Итоговые MAE, годы (меньше лучше)
+### Итоговые MAE, годы
 
 | Эксперимент | Лучшая эпоха | Val macro MAE | TIMIT | NNCES | AgeVoxCeleb | SeniorTalk | VoiceBio |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -42,13 +55,18 @@ LR в начале эпохи и для следующего шага. В мас
 | WavLM Base, v2 с Brouhaha | 8 | 3,75 | 4,26 | 0,91 | 6,84 | 28,20 | 7,64 |
 | wav2vec2 Base, v2 с Brouhaha | 12 | 3,91 | 4,18 | 0,85 | 6,96 | 27,11 | 7,70 |
 | HuBERT Base, v2 с Brouhaha | 27 | 3,92 | 4,24 | 0,87 | 7,08 | 28,40 | 8,15 |
+| ECAPA-TDNN, v2 с Brouhaha | 6 | 4,14 | 4,67 | 1,50 | 6,68 | 29,00 | 7,98 |
 
 Источники — `metrics.json`, `selection.json` и `config.json` в `output/native/runs/`:
 `whisper_tiny_adamw_val_seed42`, `whisper_tiny_brouhaha_seed42`,
 `wavlm_base_adamw_val_seed42`, `wavlm_base_brouhaha_warmup1_seed42`,
 `wav2vec2_base_brouhaha_warmup1_gpu12_seed42`,
-`hubert_base_brouhaha_warmup1_gpu12_seed42`.
+`hubert_base_brouhaha_warmup1_gpu12_seed42`,
+`ecapa_tdnn_brouhaha_warmup1_seed42`.
 Полные RMSE, bias и MAE по дикторам приведены в `metrics.json`.
+ECAPA завершила 30 эпох и пять тестов с кодом 0; выбран checkpoint 6-й эпохи
+(validation macro MAE 4,1423). При интерпретации AgeVoxCeleb учитывайте
+пересечение дикторов с предобучением ECAPA на VoxCeleb (подробнее в разделе ECAPA).
 HuBERT завершил 30 эпох и все пять тестов с кодом 0; выбран checkpoint 27-й эпохи
 (validation macro MAE 3,9200). На 30-й эпохе train loss — 0,01405, validation MAE —
 3,9246. После примерно 12 эпох validation вышла на плато: улучшение лучшего MAE
