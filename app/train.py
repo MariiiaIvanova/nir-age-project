@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 from audio_data import AgeDataset, FullEpochBatches
 from benchmark import LISTS
 from model import AgeRegressor
+from model_v2 import AgeRegressorV2
 from evaluation import validate, evaluate
 from runtime import RunTimer, write_json
 
@@ -57,7 +58,7 @@ def training_signature(args):
     signature = {k: v for k, v in vars(args).items()
                  if k not in ("weights", "splits", "run", "resume", "smoke", "vad_cache")}
     # Omit opt-in settings at their defaults to preserve old resume signatures.
-    for key, default in (("encoder_lr", None), ("grad_clip", None), ("warmup_epochs", 0), ("parallel_encoder", False)):
+    for key, default in (("encoder_lr", None), ("grad_clip", None), ("warmup_epochs", 0), ("parallel_encoder", False), ("architecture", "v1")):
         if signature.get(key) == default:
             signature.pop(key, None)
     return signature
@@ -124,9 +125,13 @@ def main(args, timer):
         raise ValueError('Insufficient training speech')
     if args.vad_cache:
         print(f'VAD train: {len(dataset)} usable recordings; {len(dataset.excluded)} no_speech', flush=True)
-    train_mean = sum(r[-1] for r in dataset.rows) / len(dataset)
-    model = AgeRegressor(args.extractor, args.weights, train_mean,
-                         parallel_encoder=args.parallel_encoder).to(args.device)
+    if args.architecture == "v2":
+        model = AgeRegressorV2(args.extractor, args.weights, parallel_encoder=args.parallel_encoder)
+    else:
+        train_mean = sum(r[-1] for r in dataset.rows) / len(dataset)
+        model = AgeRegressor(args.extractor, args.weights, train_mean,
+                             parallel_encoder=args.parallel_encoder)
+    model = model.to(args.device)
     optimizer = make_optimizer(model, args)
     batches = FullEpochBatches(len(dataset), args.batch_size)
     scheduler = make_scheduler(optimizer, args, len(batches))
@@ -249,6 +254,7 @@ def main(args, timer):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
+    p.add_argument("--architecture", choices=["v1", "v2"], default="v1")
     p.add_argument("--extractor", default="whisper_tiny")
     p.add_argument("--splits", type=Path, default=Path("/output/validation_seed42"))
     p.add_argument("--weights", type=Path, default=Path("/weights/tiny.pt"))
