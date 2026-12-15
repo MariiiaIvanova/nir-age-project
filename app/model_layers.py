@@ -141,10 +141,7 @@ class MaxoutSegmentLevel(nn.Module):
 
 class RegAgeHead2(nn.Module):
 
-    def __init__(self,
-                 in_size: int,
-                 middle_layer_size=1024,
-                 out_features=1):
+    def __init__(self, in_size: int, middle_layer_size=1024, out_features=1):
         super().__init__()
 
         self.linear = nn.Sequential(
@@ -156,5 +153,4 @@ class RegAgeHead2(nn.Module):
                 )
 
     def forward(self, x, labels=None):
-        out = self.linear(x)
-        return torch.clamp(out, 0.0, 100.0)
+        return self.linear(x)

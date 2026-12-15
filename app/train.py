@@ -10,6 +10,7 @@ from torch.utils.data import DataLoader
 
 from audio_data import AgeDataset, FullEpochBatches
 from benchmark import LISTS
+from extractors import EXTRACTOR_DEPTHS
 from model import AgeRegressor
 from model_v2 import AgeRegressorV2
 from evaluation import validate, evaluate
@@ -61,6 +62,11 @@ def training_signature(args):
     for key, default in (("encoder_lr", None), ("grad_clip", None), ("warmup_epochs", 0), ("parallel_encoder", False), ("architecture", "v1")):
         if signature.get(key) == default:
             signature.pop(key, None)
+    layers = signature.pop("layers", None)
+    if layers is not None and layers != EXTRACTOR_DEPTHS.get(args.extractor):
+        # Keep the existing key for OmniASR checkpoints that used --omniasr-layers.
+        key = "omniasr_layers" if args.extractor == "omniasr_w2v_300m" else "layers"
+        signature[key] = layers
     return signature
 
 
@@ -125,7 +131,14 @@ def main(args, timer):
         raise ValueError('Insufficient training speech')
     if args.vad_cache:
         print(f'VAD train: {len(dataset)} usable recordings; {len(dataset.excluded)} no_speech', flush=True)
-    if args.architecture == "v2":
+    if args.architecture == "v3":
+        from model_v3 import AgeRegressorV3
+
+        model = AgeRegressorV3(
+            args.extractor, args.weights, parallel_encoder=args.parallel_encoder,
+            layers=args.layers,
+        )
+    elif args.architecture == "v2":
         model = AgeRegressorV2(args.extractor, args.weights, parallel_encoder=args.parallel_encoder)
     else:
         train_mean = sum(r[-1] for r in dataset.rows) / len(dataset)
@@ -254,8 +267,10 @@ def main(args, timer):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--architecture", choices=["v1", "v2"], default="v1")
+    p.add_argument("--architecture", choices=["v1", "v2", "v3"], default="v1")
     p.add_argument("--extractor", default="whisper_tiny")
+    p.add_argument("--layers", "--omniasr-layers", type=int, metavar="N",
+                   help="Keep the first N blocks of a supported v3 extractor (currently OmniASR; default: all)")
     p.add_argument("--splits", type=Path, default=Path("/output/validation_seed42"))
     p.add_argument("--weights", type=Path, default=Path("/weights/tiny.pt"))
     p.add_argument("--run", type=Path, default=Path("/output/runs/whisper_tiny_ccc"))
@@ -277,6 +292,12 @@ if __name__ == "__main__":
     p.add_argument("--resume", action="store_true")
     p.add_argument("--smoke", action="store_true")
     args = p.parse_args()
+    if args.layers is not None:
+        max_layers = EXTRACTOR_DEPTHS.get(args.extractor)
+        if args.architecture != "v3" or max_layers is None:
+            p.error("--layers requires v3 and an extractor that supports depth selection")
+        if not 1 <= args.layers <= max_layers:
+            p.error(f"--layers must be between 1 and {max_layers} for {args.extractor}")
     if not (0.1 <= args.seconds <= 30 and args.epochs > 0 and args.batch_size >= 2 and args.workers >= 0):
         p.error("Invalid duration, epoch count, batch size or worker count")
     if (not math.isfinite(args.lr) or args.lr <= 0

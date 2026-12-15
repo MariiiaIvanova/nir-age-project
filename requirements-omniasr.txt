@@ -1,0 +1,8 @@
+--extra-index-url https://download.pytorch.org/whl/cu126
+--extra-index-url https://fair.pkg.atmeta.com/fairseq2/whl/pt2.8.0/cu126
+
+torch==2.8.0+cu126
+torchaudio==2.8.0+cu126
+fairseq2==0.6.0
+fairseq2n==0.6+cu126
+omnilingual-asr==0.2.0

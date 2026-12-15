@@ -25,5 +25,5 @@ class AgeRegressorV2(nn.Module):
             features = self.encoder(wave)
         frames = self.frame_level(features)
         pooled = self.pooling(frames)
-        segment = self.segment_level(pooled)
-        return self.head(segment).squeeze(-1)
+        segment = self.segment_level(pooled) # убрать
+        return self.head(segment).squeeze(-1) # pooled
